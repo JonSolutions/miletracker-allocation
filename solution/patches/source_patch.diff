@@ -1,0 +1,96 @@
+diff --git a/backend/server.js b/backend/server.js
+index f99fe9d..acdc810 100644
+--- a/backend/server.js
++++ b/backend/server.js
+@@ -15,13 +15,19 @@ function findProject(id) {
+   return projects.find((p) => p.id === id) || null;
+ }
+ 
++/**
++ * Enrich a project with its total allocated percentage and each
++ * milestone's payout, computed from its active (non-archived)
++ * milestones.
++ */
+ function enrichProject(proj) {
++  const active = proj.milestones.filter((m) => !m.archived);
+   let totalAllocated = 0;
+-  proj.milestones.forEach((m) => {
++  active.forEach((m) => {
+     totalAllocated += m.percent;
+-    m.payout = Math.floor(proj.budget * (m.percent / 100) * 100) / 100;
++    m.payout = Math.round(proj.budget * (m.percent / 100) * 100) / 100;
+   });
+-  return { ...proj, totalAllocated: Math.round(totalAllocated * 100) / 100, milestones: proj.milestones.filter((m) => !m.archived) };
++  return { ...proj, totalAllocated: Math.round(totalAllocated * 100) / 100, milestones: active };
+ }
+ 
+ app.get('/api/health', (req, res) => {
+@@ -44,7 +50,7 @@ app.post('/api/projects', (req, res) => {
+ });
+ 
+ app.delete('/api/projects/:id', (req, res) => {
+-  const id = req.params.id;
++  const id = Number(req.params.id);
+   const index = projects.findIndex((p) => p.id === id);
+   if (index === -1) {
+     return res.status(404).json({ error: `no project with id ${id}` });
+@@ -66,7 +72,10 @@ app.post('/api/projects/:id/milestones', (req, res) => {
+   }
+ 
+   const currentAllocated = proj.milestones.filter((m) => !m.archived).reduce((sum, m) => sum + m.percent, 0);
+-  if (currentAllocated + percent >= 100) {
++  // A milestone that brings the total allocation up to exactly 100% must
++  // succeed -- only a milestone that would push the total past 100%
++  // should be rejected.
++  if (currentAllocated + percent > 100) {
+     return res.status(400).json({ error: 'this would exceed 100% allocation' });
+   }
+ 
+diff --git a/frontend/src/App.css b/frontend/src/App.css
+index f3f69ef..0ade989 100644
+--- a/frontend/src/App.css
++++ b/frontend/src/App.css
+@@ -43,6 +43,7 @@ body {
+ 
+ .progress-track {
+   width: 100%;
++  height: 16px;
+   background: #e9ecef;
+   border-radius: 10px;
+   overflow: hidden;
+diff --git a/frontend/src/App.js b/frontend/src/App.js
+index 5cd5cf8..2b0a61a 100644
+--- a/frontend/src/App.js
++++ b/frontend/src/App.js
+@@ -1,11 +1,19 @@
+-import React, { useCallback, useEffect, useState } from 'react';
++import React, { useCallback, useEffect, useRef, useState } from 'react';
+ import * as api from './api';
+ import './App.css';
+ 
+ function ProjectCard({ proj, formValue, onFormChange, onDelete, onAddMilestone, onPay, onRemove }) {
++  const isAddingRef = useRef(false);
++
+   async function handleAddSubmit(e) {
+     e.preventDefault();
+-    await onAddMilestone(proj.id);
++    if (isAddingRef.current) return;
++    isAddingRef.current = true;
++    try {
++      await onAddMilestone(proj.id);
++    } finally {
++      isAddingRef.current = false;
++    }
+   }
+ 
+   return (
+@@ -147,6 +155,9 @@ export default function App() {
+     setError('');
+     try {
+       await api.payMilestone(projId, milestoneId);
++      // The milestone's status badge changes when it's marked paid, so
++      // the whole project list is refreshed after it.
++      await fetchProjects();
+     } catch (err) {
+       setError(err.message);
+     }

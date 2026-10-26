@@ -1,0 +1,41 @@
+schema_version = "1.1"
+
+[task]
+name = "miletracker/allocation-logic-defects"
+description = "MileTracker is a freelance milestone tracking app whose payout and allocation logic don't actually hold up. A milestone that brings a project's allocation up to exactly 100% is rejected, because the comparison used should treat reaching the limit exactly as valid, not as exceeding it. A payout like 19.99% of a $100 budget drops a cent because the cent conversion uses Math.floor instead of proper rounding, and floating-point representation can land just under the intended integer. A removed milestone's percentage keeps counting toward the project's total allocation instead of being excluded once it's removed, deleting a project silently does nothing because the route compares a string ID against a numeric one, marking a milestone paid through the UI doesn't refresh the status badge until the page is manually reloaded even though the update succeeds on the backend, rapidly double-clicking \"Add Milestone\" logs it twice, and the allocation progress bar never appears on screen because its container has no declared height."
+authors = [{ name = "Morgan Ellis" }]
+keywords = ["react", "express", "freelance", "full-stack", "boundary-condition", "floating-point", "layout", "race-condition"]
+
+[metadata]
+category = "bug-fix"
+task_family = "full-stack-defect-bundle"
+source_repo = "miletracker"
+base_commit = "3bf0f883ec98d640d2b2f14bfbbcae06d1f456d8"
+fail_to_pass_count = 7
+pass_to_pass_count = 2
+skipped_meta_files = []
+
+[verifier]
+timeout_sec = 600.0
+user = "root"
+
+[verifier.env]
+
+[agent]
+timeout_sec = 1800.0
+user = "root"
+
+[solution]
+
+[solution.env]
+
+[environment]
+build_timeout_sec = 1200.0
+cpus = 2
+memory_mb = 4096
+storage_mb = 10240
+gpus = 0
+gpu_types = []
+allow_internet = true
+
+[environment.env]
